@@ -1,0 +1,98 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Teacher {
+  id                    String   @id @default(uuid())
+  userId                String   @unique // References auth.users.id
+  defaultCurrency       String   @default("RSD")
+  timezone              String   @default("Europe/Belgrade")
+  googleCalendarId      String?
+  googleRefreshToken    String?  @db.Text
+  googleAccessToken     String?  @db.Text
+  googleTokenExpiresAt  DateTime?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  students              Student[]
+  lessons               Lesson[]
+  payments              Payment[]
+
+  @@map("teachers")
+}
+
+model Student {
+  id                  String    @id @default(uuid())
+  teacherId           String
+  name                String
+  email               String?
+  phone               String?
+  defaultLessonPrice  Decimal   @db.Decimal(10, 2)
+  status              String    @default("active") // active, inactive, archived
+  notes               String?   @db.Text
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  deletedAt           DateTime?
+
+  teacher             Teacher   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  lessons             Lesson[]
+  payments            Payment[]
+
+  @@index([teacherId])
+  @@index([status])
+  @@map("students")
+}
+
+model Lesson {
+  id              String    @id @default(uuid())
+  teacherId       String
+  studentId       String?
+  googleEventId   String?   @unique
+  title           String?
+  startTime       DateTime
+  endTime         DateTime
+  durationMinutes Int?      // Computed: endTime - startTime
+  price           Decimal   @db.Decimal(10, 2)
+  status          String    @default("scheduled") // scheduled, completed, canceled, no_show
+  notes           String?   @db.Text
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  syncedAt        DateTime?
+
+  teacher         Teacher   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  student         Student?  @relation(fields: [studentId], references: [id], onDelete: SetNull)
+
+  @@index([teacherId])
+  @@index([studentId])
+  @@index([startTime])
+  @@index([googleEventId])
+  @@map("lessons")
+}
+
+model Payment {
+  id            String    @id @default(uuid())
+  teacherId     String
+  studentId     String
+  amount        Decimal   @db.Decimal(10, 2)
+  currency      String    @default("RSD")
+  paymentDate   DateTime
+  paymentMethod String    @default("cash") // cash, bank_transfer, card, other
+  notes         String?   @db.Text
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  teacher       Teacher   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  student       Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([teacherId])
+  @@index([studentId])
+  @@index([paymentDate])
+  @@map("payments")
+}
